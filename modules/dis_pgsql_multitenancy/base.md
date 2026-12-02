@@ -24,3 +24,10 @@ module "dis_pgsql_multitenancy" {
   }
 }
 ```
+
+### Change of location
+A new value for `location` replaces the vnet, all subnets and both peerings.
+Azure cannot delete a subnet that contains a PostgreSQL server.
+Move or delete all PostgreSQL servers in the subnets before you change `location`.
+If a server stays in a subnet, the apply fails after Terraform has deleted the peerings and the empty subnets.
+

@@ -24,4 +24,16 @@ resource "azurerm_subnet" "postgresql_subnets" {
       actions = ["Microsoft.Network/virtualNetworks/subnets/join/action"]
     }
   }
+
+  lifecycle {
+    # This subnet is in the vnet of this module.
+    # The subnet refers to the vnet by name, not by ID.
+    # A new location replaces the vnet, but the name stays the same.
+    # Terraform then finds no change for the subnet.
+    # Azure deletes the subnet together with the old vnet.
+    # This setting replaces the subnet when Terraform replaces the vnet.
+    # Refer to the ID attribute only.
+    # A reference to the full resource also replaces the subnet when a tag of the vnet changes.
+    replace_triggered_by = [azurerm_virtual_network.postgresql.id]
+  }
 }

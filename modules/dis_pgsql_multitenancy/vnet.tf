@@ -16,6 +16,18 @@ resource "azurerm_virtual_network_peering" "postgresql_to_peered_vnet" {
   allow_forwarded_traffic      = true
   allow_gateway_transit        = false
   use_remote_gateways          = false
+
+  lifecycle {
+    # This peering is on the vnet of this module.
+    # The peering refers to the vnet by name, not by ID.
+    # A new location replaces the vnet, but the name stays the same.
+    # Terraform then finds no change for the peering.
+    # Azure deletes the peering together with the old vnet.
+    # This setting replaces the peering when Terraform replaces the vnet.
+    # Refer to the ID attribute only.
+    # A reference to the full resource also replaces the peering when a tag of the vnet changes.
+    replace_triggered_by = [azurerm_virtual_network.postgresql.id]
+  }
 }
 
 resource "azurerm_virtual_network_peering" "peered_vnet_to_postgresql" {
