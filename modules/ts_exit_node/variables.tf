@@ -99,3 +99,14 @@ variable "ansible_pull_gh_app_private_key" {
     error_message = "ansible_pull_gh_app_private_key must not be empty."
   }
 }
+
+variable "data_collection_rule_ids" {
+  type        = map(string)
+  description = "Data collection rules to associate with the VM, keyed by a static name (e.g. { soc = azurerm_monitor_data_collection_rule.soc.id }). The Azure Monitor Agent is installed when this is non-empty."
+  default     = {}
+
+  validation {
+    condition     = alltrue([for id in values(var.data_collection_rule_ids) : can(regex("(?i)^/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft\\.Insights/dataCollectionRules/[^/]+$", id))])
+    error_message = "data_collection_rule_ids values must be data collection rule resource IDs."
+  }
+}
