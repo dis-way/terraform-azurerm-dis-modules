@@ -73,9 +73,7 @@ locals {
     }]...
   )
 
-  # Writes the flux-dispatch-github-app Secret in platform-system, once for the shared
-  # GitHub App. wait = false: its ExternalSecret stays NotReady until the private key is in
-  # the vault.
+  # wait = false: NotReady until the App private key is in the vault.
   external_secrets_operator_flux_dispatch_kustomizations = {
     flux-dispatch-app = {
       dependsOn              = ["external-secrets-operator-post-deploy"]
@@ -105,7 +103,7 @@ resource "azapi_resource" "external_secrets_operator" {
   parent_id = var.azurerm_kubernetes_cluster_id
   body = {
     properties = {
-      # The central access token and flux-dispatch-app kustomizations are filtered with a for
+      # The central access token and flux dispatch kustomizations are filtered with a for
       # expression, not a conditional: both results of a conditional must have the same
       # object type, and {} lacks their attributes.
       kustomizations = merge({
@@ -166,19 +164,11 @@ resource "azapi_resource" "external_secrets_operator" {
   }
 }
 
-# One configuration per flux_dispatch_tokens mapping. Every mapping applies the same two
-# package paths, multitenancy/flux-dispatch-token/secrets/ and multitenancy/flux-dispatch-token/,
-# with its own FLUX_DISPATCH_NAME, and AKS requires kustomization paths to be unique within
-# a configuration. AKS names the Kustomizations flux-dispatch-<name>-secrets and
-# flux-dispatch-<name>-token, which fit the 62 characters with a 15-character name.
-#
-# Kustomizations cannot depend on Kustomizations in another configuration, so the order
-# after external-secrets-operator (dis-system-store and the flux-dispatch-github-app
-# Secret) comes from depends_on. Flux retries a mapping until both exist.
+# One configuration per mapping: AKS requires unique kustomization paths per configuration.
 resource "azapi_resource" "flux_dispatch" {
   for_each = var.flux_dispatch_tokens
   depends_on = [
-    # dis-system-store, multitenancy/flux-dispatch-app and the External Secrets CRDs.
+    # dis-system-store and flux-dispatch-app; dependsOn cannot cross configurations.
     azapi_resource.external_secrets_operator,
     # Read by multitenancy/flux-dispatch-token/secrets.
     azurerm_key_vault_secret.flux_dispatch,
@@ -189,7 +179,6 @@ resource "azapi_resource" "flux_dispatch" {
   body = {
     properties = {
       kustomizations = {
-        # Writes the flux-dispatch-<name>-vars Secret in platform-system.
         secrets = {
           force = false
           path  = "./multitenancy/flux-dispatch-token/secrets/"
@@ -204,9 +193,7 @@ resource "azapi_resource" "flux_dispatch" {
           timeoutInSeconds       = 300
           wait                   = true
         }
-        # Renews the token and copies it to the product namespace. wait = false: the
-        # token stays NotReady until the App private key is in the vault. prune = true:
-        # removing the mapping deletes the token objects and the destination Secret.
+        # prune = true: removing the mapping deletes the destination Secret.
         token = {
           dependsOn = ["secrets"]
           force     = false

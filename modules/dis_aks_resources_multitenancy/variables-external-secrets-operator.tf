@@ -46,9 +46,7 @@ variable "flux_dispatch_tokens" {
   default     = {}
   description = "GitHub tokens for Flux githubdispatch Providers (RFC 0019), keyed by a mapping name of at most 15 characters. For each mapping, platform-system renews a contents: write token for github_repository_name, a repository in the App installation named without its owner, and copies it to the Secret token_secret_name in token_namespace. Needs flux_dispatch_github_app_id, flux_dispatch_github_app_installation_id and the App private key in the dis-system Key Vault; see the README."
 
-  # The key names the flux configuration flux-dispatch-<key>, whose Kustomizations AKS
-  # names flux-dispatch-<key>-secrets and flux-dispatch-<key>-token. Configuration and
-  # kustomization names together must fit in 62 characters.
+  # AKS limits the Kustomization name flux-dispatch-<key>-secrets to 62 characters.
   validation {
     condition     = alltrue([for name in keys(var.flux_dispatch_tokens) : can(regex("^[a-z0-9]([-a-z0-9]{0,13}[a-z0-9])?$", name))])
     error_message = "flux_dispatch_tokens keys must be 1-15 lowercase letters, digits and dashes, starting and ending with a letter or digit."
