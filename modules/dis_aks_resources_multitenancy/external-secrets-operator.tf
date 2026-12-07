@@ -73,66 +73,21 @@ locals {
     }]...
   )
 
-  # flux-dispatch-app once, for the shared GitHub App, and two kustomizations per mapping.
-  external_secrets_operator_flux_dispatch_kustomizations = merge(
-    {
-      # Writes the flux-dispatch-github-app Secret in platform-system. wait = false: its
-      # ExternalSecret stays NotReady until the private key is in the vault.
-      flux-dispatch-app = {
-        dependsOn              = ["external-secrets-operator-post-deploy"]
-        force                  = false
-        path                   = "./multitenancy/flux-dispatch-app/"
-        prune                  = false
-        retryIntervalInSeconds = 300
-        syncIntervalInSeconds  = 3600
-        timeoutInSeconds       = 300
-        wait                   = false
-      }
-    },
-    [for name in keys(var.flux_dispatch_tokens) : {
-      # Writes the flux-dispatch-<name>-vars Secret in platform-system.
-      "flux-dispatch-${name}-secrets" = {
-        dependsOn = ["external-secrets-operator-post-deploy"]
-        force     = false
-        path      = "./multitenancy/flux-dispatch-token/secrets/"
-        postBuild = {
-          substitute = {
-            FLUX_DISPATCH_NAME = name
-          }
-        }
-        prune                  = false
-        retryIntervalInSeconds = 300
-        syncIntervalInSeconds  = 3600
-        timeoutInSeconds       = 300
-        wait                   = true
-      }
-      # Renews the token and copies it to the product namespace. wait = false for the
-      # same reason as flux-dispatch-app. prune = true: removing the mapping deletes the
-      # token objects and the destination Secret.
-      "flux-dispatch-${name}" = {
-        dependsOn = ["flux-dispatch-app", "flux-dispatch-${name}-secrets"]
-        force     = false
-        path      = "./multitenancy/flux-dispatch-token/"
-        postBuild = {
-          substitute = {
-            FLUX_DISPATCH_NAME = name
-          }
-          substituteFrom = [
-            {
-              kind     = "Secret"
-              name     = "flux-dispatch-${name}-vars"
-              optional = false
-            }
-          ]
-        }
-        prune                  = true
-        retryIntervalInSeconds = 300
-        syncIntervalInSeconds  = 3600
-        timeoutInSeconds       = 300
-        wait                   = false
-      }
-    }]...
-  )
+  # Writes the flux-dispatch-github-app Secret in platform-system, once for the shared
+  # GitHub App. wait = false: its ExternalSecret stays NotReady until the private key is in
+  # the vault.
+  external_secrets_operator_flux_dispatch_kustomizations = {
+    flux-dispatch-app = {
+      dependsOn              = ["external-secrets-operator-post-deploy"]
+      force                  = false
+      path                   = "./multitenancy/flux-dispatch-app/"
+      prune                  = false
+      retryIntervalInSeconds = 300
+      syncIntervalInSeconds  = 3600
+      timeoutInSeconds       = 300
+      wait                   = false
+    }
+  }
 }
 
 resource "azapi_resource" "external_secrets_operator" {
@@ -142,7 +97,7 @@ resource "azapi_resource" "external_secrets_operator" {
     azapi_resource.dis_identity_operator,
     # Read by multitenancy/secrets.
     azurerm_key_vault_secret.central_accesstoken_kv_url,
-    # Read by multitenancy/flux-dispatch-app and flux-dispatch-token/secrets.
+    # Read by multitenancy/flux-dispatch-app.
     azurerm_key_vault_secret.flux_dispatch,
   ]
   type      = "Microsoft.KubernetesConfiguration/fluxConfigurations@2024-11-01"
@@ -150,7 +105,7 @@ resource "azapi_resource" "external_secrets_operator" {
   parent_id = var.azurerm_kubernetes_cluster_id
   body = {
     properties = {
-      # The central access token and flux dispatch kustomizations are filtered with a for
+      # The central access token and flux-dispatch-app kustomizations are filtered with a for
       # expression, not a conditional: both results of a conditional must have the same
       # object type, and {} lacks their attributes.
       kustomizations = merge({
@@ -193,6 +148,88 @@ resource "azapi_resource" "external_secrets_operator" {
         for name, kustomization in local.external_secrets_operator_flux_dispatch_kustomizations :
         name => kustomization if length(var.flux_dispatch_tokens) > 0
       })
+      ociRepository = {
+        insecure = false
+        repositoryRef = {
+          tag = var.flux_release_tag
+        }
+        syncIntervalInSeconds = 300
+        timeoutInSeconds      = 300
+        url                   = "oci://altinncr.azurecr.io/manifests/infra/external-secrets-operator"
+        useWorkloadIdentity   = true
+      }
+      namespace                  = "platform-system"
+      reconciliationWaitDuration = "PT5M"
+      waitForReconciliation      = true
+      sourceKind                 = "OCIRepository"
+    }
+  }
+}
+
+# One configuration per flux_dispatch_tokens mapping. Every mapping applies the same two
+# package paths, multitenancy/flux-dispatch-token/secrets/ and multitenancy/flux-dispatch-token/,
+# with its own FLUX_DISPATCH_NAME, and AKS requires kustomization paths to be unique within
+# a configuration. AKS names the Kustomizations flux-dispatch-<name>-secrets and
+# flux-dispatch-<name>-token, which fit the 62 characters with a 15-character name.
+#
+# Kustomizations cannot depend on Kustomizations in another configuration, so the order
+# after external-secrets-operator (dis-system-store and the flux-dispatch-github-app
+# Secret) comes from depends_on. Flux retries a mapping until both exist.
+resource "azapi_resource" "flux_dispatch" {
+  for_each = var.flux_dispatch_tokens
+  depends_on = [
+    # dis-system-store, multitenancy/flux-dispatch-app and the External Secrets CRDs.
+    azapi_resource.external_secrets_operator,
+    # Read by multitenancy/flux-dispatch-token/secrets.
+    azurerm_key_vault_secret.flux_dispatch,
+  ]
+  type      = "Microsoft.KubernetesConfiguration/fluxConfigurations@2024-11-01"
+  name      = "flux-dispatch-${each.key}"
+  parent_id = var.azurerm_kubernetes_cluster_id
+  body = {
+    properties = {
+      kustomizations = {
+        # Writes the flux-dispatch-<name>-vars Secret in platform-system.
+        secrets = {
+          force = false
+          path  = "./multitenancy/flux-dispatch-token/secrets/"
+          postBuild = {
+            substitute = {
+              FLUX_DISPATCH_NAME = each.key
+            }
+          }
+          prune                  = false
+          retryIntervalInSeconds = 300
+          syncIntervalInSeconds  = 3600
+          timeoutInSeconds       = 300
+          wait                   = true
+        }
+        # Renews the token and copies it to the product namespace. wait = false: the
+        # token stays NotReady until the App private key is in the vault. prune = true:
+        # removing the mapping deletes the token objects and the destination Secret.
+        token = {
+          dependsOn = ["secrets"]
+          force     = false
+          path      = "./multitenancy/flux-dispatch-token/"
+          postBuild = {
+            substitute = {
+              FLUX_DISPATCH_NAME = each.key
+            }
+            substituteFrom = [
+              {
+                kind     = "Secret"
+                name     = "flux-dispatch-${each.key}-vars"
+                optional = false
+              }
+            ]
+          }
+          prune                  = true
+          retryIntervalInSeconds = 300
+          syncIntervalInSeconds  = 3600
+          timeoutInSeconds       = 300
+          wait                   = false
+        }
+      }
       ociRepository = {
         insecure = false
         repositoryRef = {
