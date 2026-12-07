@@ -73,66 +73,19 @@ locals {
     }]...
   )
 
-  # flux-dispatch-app once, for the shared GitHub App, and two kustomizations per mapping.
-  external_secrets_operator_flux_dispatch_kustomizations = merge(
-    {
-      # Writes the flux-dispatch-github-app Secret in platform-system. wait = false: its
-      # ExternalSecret stays NotReady until the private key is in the vault.
-      flux-dispatch-app = {
-        dependsOn              = ["external-secrets-operator-post-deploy"]
-        force                  = false
-        path                   = "./multitenancy/flux-dispatch-app/"
-        prune                  = false
-        retryIntervalInSeconds = 300
-        syncIntervalInSeconds  = 3600
-        timeoutInSeconds       = 300
-        wait                   = false
-      }
-    },
-    [for name in keys(var.flux_dispatch_tokens) : {
-      # Writes the flux-dispatch-<name>-vars Secret in platform-system.
-      "flux-dispatch-${name}-secrets" = {
-        dependsOn = ["external-secrets-operator-post-deploy"]
-        force     = false
-        path      = "./multitenancy/flux-dispatch-token/secrets/"
-        postBuild = {
-          substitute = {
-            FLUX_DISPATCH_NAME = name
-          }
-        }
-        prune                  = false
-        retryIntervalInSeconds = 300
-        syncIntervalInSeconds  = 3600
-        timeoutInSeconds       = 300
-        wait                   = true
-      }
-      # Renews the token and copies it to the product namespace. wait = false for the
-      # same reason as flux-dispatch-app. prune = true: removing the mapping deletes the
-      # token objects and the destination Secret.
-      "flux-dispatch-${name}" = {
-        dependsOn = ["flux-dispatch-app", "flux-dispatch-${name}-secrets"]
-        force     = false
-        path      = "./multitenancy/flux-dispatch-token/"
-        postBuild = {
-          substitute = {
-            FLUX_DISPATCH_NAME = name
-          }
-          substituteFrom = [
-            {
-              kind     = "Secret"
-              name     = "flux-dispatch-${name}-vars"
-              optional = false
-            }
-          ]
-        }
-        prune                  = true
-        retryIntervalInSeconds = 300
-        syncIntervalInSeconds  = 3600
-        timeoutInSeconds       = 300
-        wait                   = false
-      }
-    }]...
-  )
+  # wait = false: NotReady until the App private key is in the vault.
+  external_secrets_operator_flux_dispatch_kustomizations = {
+    flux-dispatch-app = {
+      dependsOn              = ["external-secrets-operator-post-deploy"]
+      force                  = false
+      path                   = "./multitenancy/flux-dispatch-app/"
+      prune                  = false
+      retryIntervalInSeconds = 300
+      syncIntervalInSeconds  = 3600
+      timeoutInSeconds       = 300
+      wait                   = false
+    }
+  }
 }
 
 resource "azapi_resource" "external_secrets_operator" {
@@ -142,7 +95,7 @@ resource "azapi_resource" "external_secrets_operator" {
     azapi_resource.dis_identity_operator,
     # Read by multitenancy/secrets.
     azurerm_key_vault_secret.central_accesstoken_kv_url,
-    # Read by multitenancy/flux-dispatch-app and flux-dispatch-token/secrets.
+    # Read by multitenancy/flux-dispatch-app.
     azurerm_key_vault_secret.flux_dispatch,
   ]
   type      = "Microsoft.KubernetesConfiguration/fluxConfigurations@2024-11-01"
@@ -193,6 +146,77 @@ resource "azapi_resource" "external_secrets_operator" {
         for name, kustomization in local.external_secrets_operator_flux_dispatch_kustomizations :
         name => kustomization if length(var.flux_dispatch_tokens) > 0
       })
+      ociRepository = {
+        insecure = false
+        repositoryRef = {
+          tag = var.flux_release_tag
+        }
+        syncIntervalInSeconds = 300
+        timeoutInSeconds      = 300
+        url                   = "oci://altinncr.azurecr.io/manifests/infra/external-secrets-operator"
+        useWorkloadIdentity   = true
+      }
+      namespace                  = "platform-system"
+      reconciliationWaitDuration = "PT5M"
+      waitForReconciliation      = true
+      sourceKind                 = "OCIRepository"
+    }
+  }
+}
+
+# One configuration per mapping: AKS requires unique kustomization paths per configuration.
+resource "azapi_resource" "flux_dispatch" {
+  for_each = var.flux_dispatch_tokens
+  depends_on = [
+    # dis-system-store and flux-dispatch-app; dependsOn cannot cross configurations.
+    azapi_resource.external_secrets_operator,
+    # Read by multitenancy/flux-dispatch-token/secrets.
+    azurerm_key_vault_secret.flux_dispatch,
+  ]
+  type      = "Microsoft.KubernetesConfiguration/fluxConfigurations@2024-11-01"
+  name      = "flux-dispatch-${each.key}"
+  parent_id = var.azurerm_kubernetes_cluster_id
+  body = {
+    properties = {
+      kustomizations = {
+        secrets = {
+          force = false
+          path  = "./multitenancy/flux-dispatch-token/secrets/"
+          postBuild = {
+            substitute = {
+              FLUX_DISPATCH_NAME = each.key
+            }
+          }
+          prune                  = false
+          retryIntervalInSeconds = 300
+          syncIntervalInSeconds  = 3600
+          timeoutInSeconds       = 300
+          wait                   = true
+        }
+        # prune = true: removing the mapping deletes the destination Secret.
+        token = {
+          dependsOn = ["secrets"]
+          force     = false
+          path      = "./multitenancy/flux-dispatch-token/"
+          postBuild = {
+            substitute = {
+              FLUX_DISPATCH_NAME = each.key
+            }
+            substituteFrom = [
+              {
+                kind     = "Secret"
+                name     = "flux-dispatch-${each.key}-vars"
+                optional = false
+              }
+            ]
+          }
+          prune                  = true
+          retryIntervalInSeconds = 300
+          syncIntervalInSeconds  = 3600
+          timeoutInSeconds       = 300
+          wait                   = false
+        }
+      }
       ociRepository = {
         insecure = false
         repositoryRef = {
