@@ -58,6 +58,17 @@ variable "name" {
   }
 }
 
+variable "os_disk_size_gb" {
+  type        = number
+  description = "Size of the OS disk in GiB. Null keeps the image default. Azure can only grow a disk, never shrink it."
+  default     = null
+
+  validation {
+    condition     = var.os_disk_size_gb == null || (coalesce(var.os_disk_size_gb, 30) >= 30 && coalesce(var.os_disk_size_gb, 30) <= 4095)
+    error_message = "os_disk_size_gb must be null or between 30 and 4095."
+  }
+}
+
 variable "resource_group" {
   type        = string
   description = "Name of the resource group to deploy into"
