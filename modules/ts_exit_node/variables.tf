@@ -85,6 +85,17 @@ variable "service_endpoints" {
   default     = []
 }
 
+variable "soc_data_collection_rule_id" {
+  type        = string
+  description = "Resource ID of the security team's data collection rule (DCR). When set, the Azure Monitor Agent is installed and the VM is associated with this DCR. Null leaves monitoring off."
+  default     = null
+
+  validation {
+    condition     = var.soc_data_collection_rule_id == null || can(regex("(?i)^/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft\\.Insights/dataCollectionRules/[^/]+$", coalesce(var.soc_data_collection_rule_id, "-")))
+    error_message = "soc_data_collection_rule_id must be null or a full data collection rule resource ID (/subscriptions/.../providers/Microsoft.Insights/dataCollectionRules/...)."
+  }
+}
+
 variable "tags" {
   type        = map(string)
   description = "Tags to apply to all resources, merged with submodule tag"
