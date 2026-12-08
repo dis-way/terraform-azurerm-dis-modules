@@ -56,6 +56,7 @@ module "ts_exit_node" {
 | <a name="input_ipv6_cidr_vnet"></a> [ipv6\_cidr\_vnet](#input\_ipv6\_cidr\_vnet) | IPv6 ULA /48 CIDR block for the virtual network | `string` | n/a | yes |
 | <a name="input_location"></a> [location](#input\_location) | Azure region | `string` | n/a | yes |
 | <a name="input_name"></a> [name](#input\_name) | Name used for all resources in this node (e.g. ts-exit-test) | `string` | n/a | yes |
+| <a name="input_os_disk_size_gb"></a> [os\_disk\_size\_gb](#input\_os\_disk\_size\_gb) | Size of the OS disk in GiB. Null keeps the image default. Azure can only grow a disk, never shrink it. | `number` | `null` | no |
 | <a name="input_resource_group"></a> [resource\_group](#input\_resource\_group) | Name of the resource group to deploy into | `string` | n/a | yes |
 | <a name="input_service_endpoints"></a> [service\_endpoints](#input\_service\_endpoints) | List of service endpoints to enable on the subnet (e.g. Microsoft.Sql, Microsoft.Storage) | `list(string)` | `[]` | no |
 | <a name="input_tags"></a> [tags](#input\_tags) | Tags to apply to all resources, merged with submodule tag | `map(string)` | `{}` | no |
