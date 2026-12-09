@@ -98,7 +98,7 @@ variable "aks_vnet_ipv6_cidr" {
 }
 
 variable "aso_delegatable_role_definition_ids" {
-  description = "Built-in Azure role definition GUIDs the ASO identity may assign/remove via a constrained Role Based Access Control Administrator grant. Used by dis-pgsql to grant debug-level Reader on Flexible Servers, by dis-messaging to grant Data Sender and Data Receiver on queues, and by dis-blob to grant Storage Blob Data Reader and Storage Blob Data Contributor on containers and Storage Blob Delegator on storage accounts, without the identity gaining general role-assignment power. Set to [] to disable the delegation."
+  description = "Built-in Azure role definition GUIDs that the ASO identity can assign and remove through a constrained Role Based Access Control Administrator grant. The identity gets no general right to assign roles. dis-pgsql grants debug-level Reader on Flexible Servers. dis-messaging grants Data Sender and Data Receiver on queues. dis-blob grants Storage Blob Data Reader and Storage Blob Data Contributor on containers, and Storage Blob Delegator on storage accounts. Set to [] to disable the delegation."
   type        = list(string)
   default = [
     "acdd72a7-3385-48ef-bd42-f606fba81ae7", # Reader
@@ -119,15 +119,20 @@ variable "aso_delegatable_role_definition_ids" {
 }
 
 variable "aso_service_endpoint_subnet_ids" {
-  description = "Resource IDs of subnets outside the AKS virtual network that storage accounts permit in their virtual network rules, for example the VPN exit node subnet. The ASO identity gets Microsoft.Network/virtualNetworks/subnets/joinViaServiceEndpoint/action on each subnet. The subnets of the AKS virtual network need no entry. Set to [] to grant nothing outside the AKS virtual network."
+  description = "Resource IDs of subnets outside the AKS virtual network that storage accounts permit in their virtual network rules, for example the VPN exit node subnet. The ASO identity gets Microsoft.Network/virtualNetworks/subnets/joinViaServiceEndpoint/action on each subnet. The subnets of the AKS virtual network need no entry. Each subnet must be in the Entra tenant of the ASO identity. The Terraform principal needs permission to write role definitions and role assignments on each subnet. Set to [] to grant nothing outside the AKS virtual network."
   type        = list(string)
   default     = []
 
   validation {
     condition = alltrue([
       for id in var.aso_service_endpoint_subnet_ids :
-      can(regex("^/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft\\.Network/virtualNetworks/[^/]+/subnets/[^/]+$", id))
+      can(regex("(?i)^/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft\\.Network/virtualNetworks/[^/]+/subnets/[^/]+$", id))
     ])
     error_message = "Each aso_service_endpoint_subnet_ids entry must be a subnet resource ID (/subscriptions/<id>/resourceGroups/<name>/providers/Microsoft.Network/virtualNetworks/<name>/subnets/<name>)."
+  }
+
+  validation {
+    condition     = length(distinct([for id in var.aso_service_endpoint_subnet_ids : lower(id)])) == length(var.aso_service_endpoint_subnet_ids)
+    error_message = "aso_service_endpoint_subnet_ids must not contain the same subnet twice."
   }
 }

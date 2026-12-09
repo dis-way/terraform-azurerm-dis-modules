@@ -141,8 +141,8 @@ resource "azurerm_role_assignment" "aso_aks_vnet_role_assignment" {
   principal_id       = azurerm_user_assigned_identity.aso_identity.principal_id
 }
 
-# Storage account virtual network rules for subnets outside the AKS vnet, such as
-# the VPN exit node subnet. That subnet can be in another subscription.
+# ASO adds subnets outside the AKS vnet, such as the VPN exit node subnet, to the
+# virtual network rules of storage accounts. These subnets can be in another subscription.
 resource "azurerm_role_definition" "user_assigned_identity_role_service_endpoint_subnets" {
   count       = length(var.aso_service_endpoint_subnet_ids) > 0 ? 1 : 0
   name        = "dis-aso-subnet-endpoint-join-${var.prefix}-${var.environment}"
@@ -160,8 +160,13 @@ resource "azurerm_role_definition" "user_assigned_identity_role_service_endpoint
 }
 
 resource "azurerm_role_assignment" "aso_service_endpoint_subnet_role_assignment" {
-  count              = length(var.aso_service_endpoint_subnet_ids)
-  scope              = var.aso_service_endpoint_subnet_ids[count.index]
-  role_definition_id = azurerm_role_definition.user_assigned_identity_role_service_endpoint_subnets[0].role_definition_resource_id
-  principal_id       = azurerm_user_assigned_identity.aso_identity.principal_id
+  count = length(var.aso_service_endpoint_subnet_ids)
+  scope = var.aso_service_endpoint_subnet_ids[count.index]
+  # Azure returns the role definition ID with the subscription of the assignment scope.
+  role_definition_id = format(
+    "/subscriptions/%s/providers/Microsoft.Authorization/roleDefinitions/%s",
+    split("/", var.aso_service_endpoint_subnet_ids[count.index])[2],
+    azurerm_role_definition.user_assigned_identity_role_service_endpoint_subnets[0].role_definition_id,
+  )
+  principal_id = azurerm_user_assigned_identity.aso_identity.principal_id
 }
