@@ -109,14 +109,15 @@ variable "aso_delegatable_role_definition_ids" {
 }
 
 variable "aso_service_endpoint_subnet_ids" {
-  description = "Resource IDs of subnets outside the AKS virtual network that storage accounts permit in their virtual network rules, for example the VPN exit node subnet. The ASO identity gets Microsoft.Network/virtualNetworks/subnets/joinViaServiceEndpoint/action on each subnet. The subnets of the AKS virtual network need no entry. Each subnet must be in the Entra tenant of the ASO identity. The Terraform principal needs permission to write role definitions and role assignments on each subnet. Set to [] to grant nothing outside the AKS virtual network."
+  description = "Resource IDs of subnets outside the AKS virtual network that storage accounts permit in their virtual network rules, for example the VPN exit node subnet. The ASO identity gets Microsoft.Network/virtualNetworks/subnets/joinViaServiceEndpoint/action on each subnet. The subnets of the AKS virtual network need no entry. Each subnet must be in the Entra tenant of the ASO identity. The Terraform principal needs permission to write role definitions and role assignments on each subnet, and to read role definitions in the subscription of each subnet. Set to [] to grant nothing outside the AKS virtual network."
   type        = list(string)
   default     = []
 
+  # azurerm_role_definition refuses a scope that does not start with lowercase /subscriptions/.
   validation {
     condition = alltrue([
       for id in var.aso_service_endpoint_subnet_ids :
-      can(regex("(?i)^/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft\\.Network/virtualNetworks/[^/]+/subnets/[^/]+$", id))
+      can(regex("^/subscriptions/[^/]+/(?i:resourceGroups)/[^/]+/(?i:providers/Microsoft\\.Network/virtualNetworks)/[^/]+/(?i:subnets)/[^/]+$", id))
     ])
     error_message = "Each aso_service_endpoint_subnet_ids entry must be a subnet resource ID (/subscriptions/<id>/resourceGroups/<name>/providers/Microsoft.Network/virtualNetworks/<name>/subnets/<name>)."
   }

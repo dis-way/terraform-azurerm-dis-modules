@@ -141,13 +141,14 @@ resource "azurerm_role_assignment" "aso_aks_vnet_role_assignment" {
   principal_id       = azurerm_user_assigned_identity.aso_identity.principal_id
 }
 
-# ASO adds subnets outside the AKS vnet, such as the VPN exit node subnet, to the
-# virtual network rules of storage accounts. These subnets can be in another subscription.
+# The firewall of a storage account permits subnets outside the AKS vnet, such as the
+# VPN exit node subnet. Azure Storage checks this action on each permitted subnet.
+# The subnets do not change, and they can be in another subscription.
 resource "azurerm_role_definition" "user_assigned_identity_role_service_endpoint_subnets" {
   count       = length(var.aso_service_endpoint_subnet_ids) > 0 ? 1 : 0
   name        = "dis-aso-subnet-endpoint-join-${var.prefix}-${var.environment}"
   scope       = var.aso_service_endpoint_subnet_ids[0]
-  description = "Role for Dis deployed Azure Service Operator to add subnets to the virtual network rules of storage accounts."
+  description = "Role for Dis deployed Azure Service Operator to permit these subnets in the firewall of storage accounts. It changes no subnet."
 
   permissions {
     actions = [
