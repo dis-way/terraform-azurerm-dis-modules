@@ -73,7 +73,7 @@ Set `enable_dis_blob_operator = true` to deploy dis-blob-operator ([RFC 0024](ht
 
 Before you enable it:
 
-- Give the ASO identity of the cluster the permissions for `storage.azure.com` in the `dis_azure_service_operator_*` module.
+- Apply the ASO changes for `storage.azure.com` in the `dis_azure_service_operator_*` module of the cluster: the CRD pattern and the permissions. If the cluster sets `dis_blob_vpn_exit_node_subnet_id`, also add that subnet to `aso_service_endpoint_subnet_ids` of that module.
 - Release the `dis-blob` package to the `flux_release_tag` ring.
 - Enable the `Microsoft.Storage` service endpoint on the subnets in `dis_blob_aks_subnet_ids` and `dis_blob_vpn_exit_node_subnet_id`. Use the region of these subnets for `dis_blob_location`: the endpoint is for storage accounts in the same region.
 
