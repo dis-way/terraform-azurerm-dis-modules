@@ -37,7 +37,7 @@ variable "dis_blob_aks_subnet_ids" {
 variable "enable_dis_blob_vpn_exit_node_subnet" {
   type        = bool
   default     = false
-  description = "Set to true when dis_blob_vpn_exit_node_subnet_id is provided. A plan-time flag, so the subnet ID can come from a subnet that the same apply creates. It decides if DISBLOB_VPN_EXIT_NODE_SUBNET_ID is passed to Flux and written to the dis-system Key Vault."
+  description = "Set to true when dis_blob_vpn_exit_node_subnet_id is provided. A plan-time flag, so the same apply can create the subnet. It decides if DISBLOB_VPN_EXIT_NODE_SUBNET_ID is passed to Flux and written to the dis-system Key Vault."
 }
 
 variable "dis_blob_vpn_exit_node_subnet_id" {

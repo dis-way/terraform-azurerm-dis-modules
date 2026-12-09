@@ -1,5 +1,5 @@
-# dis-way/terraform-azurerm-dis-modules#113 reports that Azure turns an empty substitute
-# value into null, and that Flux rejects null. So the three optional keys are left out
+# dis-way/terraform-azurerm-dis-modules#113 reports that Azure changes an empty substitute
+# value to null, and that Flux rejects null. So the module omits the three optional keys
 # when they are empty. Flux substitutes an unset variable with "".
 locals {
   dis_blob_substitute = merge(
@@ -19,7 +19,7 @@ locals {
 }
 
 # No depends_on: the operator has no admission webhook and no cert-manager objects.
-# ASO, which it needs at start-up, comes from the dis_azure_service_operator modules.
+# The dis_azure_service_operator modules install ASO, which it needs at start-up.
 resource "azapi_resource" "dis_blob_operator" {
   count     = var.enable_dis_blob_operator ? 1 : 0
   type      = "Microsoft.KubernetesConfiguration/fluxConfigurations@2024-11-01"
