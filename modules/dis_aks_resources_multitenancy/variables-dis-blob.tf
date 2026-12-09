@@ -37,7 +37,7 @@ variable "dis_blob_aks_subnet_ids" {
 variable "enable_dis_blob_vpn_exit_node_subnet" {
   type        = bool
   default     = false
-  description = "Set to true when dis_blob_vpn_exit_node_subnet_id is provided. A plan-time flag, so the subnet ID can come from a subnet that the same apply creates. It decides if the dis-blob-disblob-vpn-exit-node-subnet-id secret is written to the dis-system Key Vault."
+  description = "Set to true when dis_blob_vpn_exit_node_subnet_id is provided. A plan-time flag, so the subnet ID can come from a subnet that the same apply creates. It decides if DISBLOB_VPN_EXIT_NODE_SUBNET_ID is passed to Flux and written to the dis-system Key Vault."
 }
 
 variable "dis_blob_vpn_exit_node_subnet_id" {
@@ -52,7 +52,7 @@ variable "dis_blob_vpn_exit_node_subnet_id" {
 
 variable "dis_blob_default_redundancy" {
   type        = string
-  description = "Optional default redundancy of the DIS Blob storage accounts: LRS, ZRS, GRS or GZRS. Empty means that the operator uses its built-in default. Use a literal value: it decides at plan time if a Key Vault secret is written."
+  description = "Optional default redundancy of the DIS Blob storage accounts: LRS, ZRS, GRS or GZRS. Empty means that the operator uses its built-in default. Use a literal value, because it decides at plan time if the value is passed to Flux and written to the dis-system Key Vault."
   default     = ""
   validation {
     condition     = contains(["", "LRS", "ZRS", "GRS", "GZRS"], var.dis_blob_default_redundancy)
@@ -62,7 +62,7 @@ variable "dis_blob_default_redundancy" {
 
 variable "dis_blob_max_accounts_per_namespace" {
   type        = string
-  description = "Optional maximum number of DIS Blob StorageAccount objects in one product namespace. Empty means that the operator uses its built-in default. Use a literal value: it decides at plan time if a Key Vault secret is written."
+  description = "Optional maximum number of DIS Blob StorageAccount objects in one product namespace. Empty means that the operator uses its built-in default. Use a literal value, because it decides at plan time if the value is passed to Flux and written to the dis-system Key Vault."
   default     = ""
   validation {
     condition     = var.dis_blob_max_accounts_per_namespace == "" || can(regex("^[1-9][0-9]*$", var.dis_blob_max_accounts_per_namespace))
