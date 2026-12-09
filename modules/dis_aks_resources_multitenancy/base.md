@@ -1,6 +1,6 @@
 # dis_aks_resources_multitenancy
 
-Deploys multitenancy platform services onto an AKS cluster: cert-manager, Kyverno, External Secrets Operator, Gateway API CRDs, Linkerd, OpenTelemetry, DIS identity operator, and optionally OpenCost, the DIS PostgreSQL operator, and the DIS Vault operator.
+Deploys multitenancy platform services onto an AKS cluster: cert-manager, Kyverno, External Secrets Operator, Gateway API CRDs, Linkerd, OpenTelemetry, DIS identity operator, and optionally OpenCost, the DIS PostgreSQL operator, the DIS Vault operator, and the DIS Blob operator.
 
 ## Usage
 
@@ -66,3 +66,15 @@ Upgrading from a306ff8 or earlier recreates each existing entry's token objects 
 Add the repository to the App installation together with its entry, and remove it when the entry goes. Removing an entry deletes its token objects, including the destination Secret, and its Key Vault secrets. It leaves the `platform-system/flux-dispatch-<name>-vars` ExternalSecret, which is annotated `kustomize.toolkit.fluxcd.io/prune: disabled`; delete it by hand. Removing the last entry also leaves the `platform-system/flux-dispatch-github-app` ExternalSecret and its Secret, which holds the private key.
 
 Each entry needs its own Secret, so two entries cannot share a `token_namespace` and `token_secret_name`. Do not change an entry's `github_repository_name` and `token_namespace` at the same time: the token is renewed for the new repository only at the next refresh, up to 30 minutes later, and until then the new namespace gets a token for the old repository. Add an entry with a new name instead, then remove the old one.
+
+## DIS Blob operator
+
+Set `enable_dis_blob_operator = true` to deploy dis-blob-operator ([RFC 0024](https://github.com/Altinn/altinn-platform/pull/4574)). It defaults to `false`. The operator creates storage accounts in `dis_resource_group_name` through Azure Service Operator (ASO), so it has no Azure identity of its own.
+
+Before you enable it:
+
+- Give the ASO identity of the cluster the permissions for `storage.azure.com` in the `dis_azure_service_operator_*` module.
+- Release the `dis-blob` package to the `flux_release_tag` ring.
+- Enable the `Microsoft.Storage` service endpoint on the subnets in `dis_blob_aks_subnet_ids` and `dis_blob_vpn_exit_node_subnet_id`. Use the region of these subnets for `dis_blob_location`: the endpoint is for storage accounts in the same region.
+
+`dis_blob_default_redundancy` and `dis_blob_max_accounts_per_namespace` are optional. When they are empty, the operator uses its built-in defaults.

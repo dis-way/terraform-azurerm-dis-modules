@@ -1,0 +1,55 @@
+locals {
+  dis_blob_substitute = {
+    DISBLOB_AZURE_SUBSCRIPTION_ID      = var.subscription_id
+    DISBLOB_AZURE_TENANT_ID            = var.tenant_id
+    DISBLOB_RESOURCE_GROUP             = var.dis_resource_group_name
+    DISBLOB_LOCATION                   = var.dis_blob_location
+    DISBLOB_ENV                        = var.dis_blob_environment
+    DISBLOB_AKS_SUBNET_IDS             = var.dis_blob_aks_subnet_ids
+    DISBLOB_VPN_EXIT_NODE_SUBNET_ID    = var.dis_blob_vpn_exit_node_subnet_id
+    DISBLOB_BASE_TAGS                  = jsonencode(var.base_tags)
+    DISBLOB_DEFAULT_REDUNDANCY         = var.dis_blob_default_redundancy
+    DISBLOB_MAX_ACCOUNTS_PER_NAMESPACE = var.dis_blob_max_accounts_per_namespace
+  }
+}
+
+# No depends_on: the operator has no admission webhook and no cert-manager objects.
+# ASO, which it needs at start-up, comes from the dis_azure_service_operator modules.
+resource "azapi_resource" "dis_blob_operator" {
+  count     = var.enable_dis_blob_operator ? 1 : 0
+  type      = "Microsoft.KubernetesConfiguration/fluxConfigurations@2024-11-01"
+  name      = "dis-blob"
+  parent_id = var.azurerm_kubernetes_cluster_id
+  body = {
+    properties = {
+      kustomizations = {
+        dis-blob = {
+          force = false
+          path  = "./multitenancy/"
+          postBuild = {
+            substitute = local.dis_blob_substitute
+          }
+          prune                  = false
+          retryIntervalInSeconds = 300
+          syncIntervalInSeconds  = 3600
+          timeoutInSeconds       = 300
+          wait                   = true
+        }
+      }
+      ociRepository = {
+        insecure = false
+        repositoryRef = {
+          tag = var.flux_release_tag
+        }
+        syncIntervalInSeconds = 300
+        timeoutInSeconds      = 300
+        url                   = "oci://altinncr.azurecr.io/manifests/infra/dis-blob"
+        useWorkloadIdentity   = true
+      }
+      namespace                  = "platform-system"
+      reconciliationWaitDuration = "PT5M"
+      waitForReconciliation      = true
+      sourceKind                 = "OCIRepository"
+    }
+  }
+}

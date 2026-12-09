@@ -26,6 +26,8 @@
 # can be unknown at plan time. azurerm does not accept "" as a secret value, so the optional
 # inputs below are skipped when their flag is false; Flux substitutes an unset variable
 # with "" as well. Validations on the inputs keep each flag in line with its value.
+# Exception: the two optional dis-blob settings are skipped when they are empty. They are
+# literal settings, not resource attributes, so their values are known at plan time.
 locals {
   flux_substitutes = merge(
     {
@@ -36,6 +38,7 @@ locals {
       "otel-operator"     = local.otel_operator_substitute
       "traefik"           = local.traefik_substitute
     },
+    var.enable_dis_blob_operator ? { "dis-blob" = local.dis_blob_substitute } : {},
     var.enable_dis_pgsql_operator ? { "dis-pgsql" = local.dis_pgsql_substitute } : {},
     var.enable_dis_vault_operator ? { "dis-vault" = local.dis_vault_substitute } : {},
     var.enable_flux_webhook_receiver ? { "flux-webhook-receiver" = local.flux_webhook_receiver_substitute } : {},
@@ -45,6 +48,9 @@ locals {
   )
 
   flux_substitute_skipped = compact([
+    var.enable_dis_blob_vpn_exit_node_subnet ? "" : "dis-blob-disblob-vpn-exit-node-subnet-id",
+    var.dis_blob_default_redundancy != "" ? "" : "dis-blob-disblob-default-redundancy",
+    var.dis_blob_max_accounts_per_namespace != "" ? "" : "dis-blob-disblob-max-accounts-per-namespace",
     var.enable_dis_vault_vpn_exit_node_subnet ? "" : "dis-vault-disvault-vpn-exit-node-subnet-id",
     var.enable_default_gateway_hostname ? "" : "traefik-default-gateway-hostname",
   ])
