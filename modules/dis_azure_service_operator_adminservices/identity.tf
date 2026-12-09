@@ -50,6 +50,8 @@ resource "azurerm_role_definition" "user_assigned_identity_role_dis_rg" {
       "Microsoft.Network/privateDnsZones/read",
       "Microsoft.Network/privateDnsZones/write",
       "Microsoft.Network/privateDnsZones/delete",
+      # Azure needs the join action to link a flexible server to its private DNS zone.
+      "Microsoft.Network/privateDnsZones/join/action",
       "Microsoft.Network/privateDnsZones/virtualNetworkLinks/read",
       "Microsoft.Network/privateDnsZones/virtualNetworkLinks/write",
       "Microsoft.Network/privateDnsZones/virtualNetworkLinks/delete",
