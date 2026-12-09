@@ -18,13 +18,15 @@ locals {
   )
 }
 
-# No depends_on: the operator has no admission webhook and no cert-manager objects.
-# The dis_azure_service_operator modules install ASO, which it needs at start-up.
+# The operator watches ApplicationIdentity, so it needs the CRD of dis-identity at start-up.
+# It has no admission webhook and no cert-manager objects, so it does not wait for
+# cert-manager. The dis_azure_service_operator modules install ASO, which it also needs.
 resource "azapi_resource" "dis_blob_operator" {
-  count     = var.enable_dis_blob_operator ? 1 : 0
-  type      = "Microsoft.KubernetesConfiguration/fluxConfigurations@2024-11-01"
-  name      = "dis-blob"
-  parent_id = var.azurerm_kubernetes_cluster_id
+  depends_on = [azapi_resource.dis_identity_operator]
+  count      = var.enable_dis_blob_operator ? 1 : 0
+  type       = "Microsoft.KubernetesConfiguration/fluxConfigurations@2024-11-01"
+  name       = "dis-blob"
+  parent_id  = var.azurerm_kubernetes_cluster_id
   body = {
     properties = {
       kustomizations = {

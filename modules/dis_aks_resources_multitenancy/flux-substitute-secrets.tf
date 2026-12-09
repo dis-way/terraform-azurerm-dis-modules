@@ -26,9 +26,9 @@
 # can be unknown at plan time. azurerm does not accept "" as a secret value, so the optional
 # inputs below are skipped when their flag is false; Flux substitutes an unset variable
 # with "" as well. Validations on the inputs keep each flag in line with its value.
-# dis-blob omits its optional keys from its substitute map, so it needs no entry in
-# flux_substitute_skipped. It omits its two optional settings by value: they are
-# literal settings, not resource attributes, so their values are known at plan time.
+# One exception: dis-blob omits its two optional settings from its substitute map by
+# value, so a caller must pass literal values for them. Its VPN subnet key follows a
+# flag. So dis-blob needs no entry in flux_substitute_skipped.
 locals {
   flux_substitutes = merge(
     {
