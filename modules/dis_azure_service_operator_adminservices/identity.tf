@@ -67,6 +67,14 @@ resource "azurerm_role_definition" "user_assigned_identity_role_dis_rg" {
       "Microsoft.ServiceBus/namespaces/queues/read",
       "Microsoft.ServiceBus/namespaces/queues/write",
       "Microsoft.ServiceBus/namespaces/queues/delete",
+      "Microsoft.Storage/storageAccounts/read",
+      "Microsoft.Storage/storageAccounts/write",
+      "Microsoft.Storage/storageAccounts/delete",
+      "Microsoft.Storage/storageAccounts/blobServices/read",
+      "Microsoft.Storage/storageAccounts/blobServices/write",
+      "Microsoft.Storage/storageAccounts/blobServices/containers/read",
+      "Microsoft.Storage/storageAccounts/blobServices/containers/write",
+      "Microsoft.Storage/storageAccounts/blobServices/containers/delete",
       "Microsoft.Authorization/*/read",
     ]
     not_actions = []
@@ -116,6 +124,8 @@ resource "azurerm_role_definition" "user_assigned_identity_role_dis_aks_vnet" {
   permissions {
     actions = [
       "Microsoft.Network/virtualNetworks/join/action",
+      # Azure Storage checks this action on each subnet of a storage account virtual network rule.
+      "Microsoft.Network/virtualNetworks/subnets/joinViaServiceEndpoint/action",
       "Microsoft.Authorization/*/read",
     ]
     not_actions = []
@@ -131,4 +141,35 @@ resource "azurerm_role_assignment" "aso_aks_vnet_role_assignment" {
   scope              = var.azurerm_kubernetes_workpool_vnet_id
   role_definition_id = azurerm_role_definition.user_assigned_identity_role_dis_aks_vnet.role_definition_resource_id
   principal_id       = azurerm_user_assigned_identity.aso_identity.principal_id
+}
+
+# The firewall of a storage account permits subnets outside the AKS vnet, such as the
+# VPN exit node subnet. Azure Storage checks this action on each permitted subnet.
+# The subnets do not change, and they can be in another subscription.
+resource "azurerm_role_definition" "user_assigned_identity_role_service_endpoint_subnets" {
+  count       = length(var.aso_service_endpoint_subnet_ids) > 0 ? 1 : 0
+  name        = "dis-aso-subnet-endpoint-join-${var.prefix}-${var.environment}"
+  scope       = var.aso_service_endpoint_subnet_ids[0]
+  description = "Role for Dis deployed Azure Service Operator to permit these subnets in the firewall of storage accounts. It changes no subnet."
+
+  permissions {
+    actions = [
+      "Microsoft.Network/virtualNetworks/subnets/joinViaServiceEndpoint/action",
+    ]
+    not_actions = []
+  }
+
+  assignable_scopes = var.aso_service_endpoint_subnet_ids
+}
+
+resource "azurerm_role_assignment" "aso_service_endpoint_subnet_role_assignment" {
+  count = length(var.aso_service_endpoint_subnet_ids)
+  scope = var.aso_service_endpoint_subnet_ids[count.index]
+  # Azure returns the role definition ID with the subscription of the assignment scope.
+  role_definition_id = format(
+    "/subscriptions/%s/providers/Microsoft.Authorization/roleDefinitions/%s",
+    split("/", var.aso_service_endpoint_subnet_ids[count.index])[2],
+    azurerm_role_definition.user_assigned_identity_role_service_endpoint_subnets[0].role_definition_id,
+  )
+  principal_id = azurerm_user_assigned_identity.aso_identity.principal_id
 }

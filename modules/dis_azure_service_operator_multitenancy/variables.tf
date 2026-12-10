@@ -62,7 +62,7 @@ variable "aso_service_account_name" {
 variable "aso_crd_pattern" {
   description = "The pattern for the Azure Service Operator Custom Resource Definitions (CRDs)."
   type        = string
-  default     = "managedidentity.azure.com/*;authorization.azure.com/*;dbforpostgresql.azure.com/*;network.azure.com/*;insights.azure.com/*;keyvault.azure.com/*;servicebus.azure.com/*"
+  default     = "managedidentity.azure.com/*;authorization.azure.com/*;dbforpostgresql.azure.com/*;network.azure.com/*;insights.azure.com/*;keyvault.azure.com/*;servicebus.azure.com/*;storage.azure.com/*"
 }
 
 variable "tags" {
@@ -98,12 +98,15 @@ variable "aks_vnet_ipv6_cidr" {
 }
 
 variable "aso_delegatable_role_definition_ids" {
-  description = "Built-in Azure role definition GUIDs the ASO identity may assign/remove via a constrained Role Based Access Control Administrator grant. Used by dis-pgsql to grant debug-level Reader on Flexible Servers, and by dis-messaging to grant Data Sender and Data Receiver on queues, without the identity gaining general role-assignment power. Set to [] to disable the delegation."
+  description = "Built-in Azure role definition GUIDs that the ASO identity can assign and remove through a constrained Role Based Access Control Administrator grant. The identity gets no general right to assign roles. dis-pgsql grants debug-level Reader on Flexible Servers. dis-messaging grants Data Sender and Data Receiver on queues. dis-blob grants Storage Blob Data Reader and Storage Blob Data Contributor on containers, and Storage Blob Delegator on storage accounts. Set to [] to disable the delegation."
   type        = list(string)
   default = [
     "acdd72a7-3385-48ef-bd42-f606fba81ae7", # Reader
     "69a216fc-b8fb-44d8-bc22-1f3c2cd27a39", # Azure Service Bus Data Sender
     "4f6d3b9b-027b-4f4c-9142-0e5a2a2247e0", # Azure Service Bus Data Receiver
+    "2a2b9908-6ea1-4ae2-8e65-a410df84e7d1", # Storage Blob Data Reader
+    "ba92f5b4-2d11-453d-a403-e96b0029c9fe", # Storage Blob Data Contributor
+    "db58b8e5-c6ad-4a2a-8342-4190687cbf4a", # Storage Blob Delegator
   ]
 
   validation {
@@ -112,5 +115,25 @@ variable "aso_delegatable_role_definition_ids" {
       can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", trimspace(id)))
     ])
     error_message = "Each aso_delegatable_role_definition_ids entry must be a role definition GUID (e.g. acdd72a7-3385-48ef-bd42-f606fba81ae7)."
+  }
+}
+
+variable "aso_service_endpoint_subnet_ids" {
+  description = "Resource IDs of subnets outside the AKS virtual network that storage accounts permit in their virtual network rules, for example the VPN exit node subnet. The ASO identity gets Microsoft.Network/virtualNetworks/subnets/joinViaServiceEndpoint/action on each subnet. The subnets of the AKS virtual network need no entry. Each subnet must be in the Entra tenant of the ASO identity. The Terraform principal needs permission to write role definitions and role assignments on each subnet, and to read role definitions in the subscription of each subnet. Set to [] to grant nothing outside the AKS virtual network."
+  type        = list(string)
+  default     = []
+
+  # azurerm_role_definition refuses a scope that does not start with lowercase /subscriptions/.
+  validation {
+    condition = alltrue([
+      for id in var.aso_service_endpoint_subnet_ids :
+      can(regex("^/subscriptions/[^/]+/(?i:resourceGroups)/[^/]+/(?i:providers/Microsoft\\.Network/virtualNetworks)/[^/]+/(?i:subnets)/[^/]+$", id))
+    ])
+    error_message = "Each aso_service_endpoint_subnet_ids entry must be a subnet resource ID (/subscriptions/<id>/resourceGroups/<name>/providers/Microsoft.Network/virtualNetworks/<name>/subnets/<name>)."
+  }
+
+  validation {
+    condition     = length(distinct([for id in var.aso_service_endpoint_subnet_ids : lower(id)])) == length(var.aso_service_endpoint_subnet_ids)
+    error_message = "aso_service_endpoint_subnet_ids must not contain the same subnet twice."
   }
 }
