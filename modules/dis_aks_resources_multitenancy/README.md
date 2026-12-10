@@ -1,6 +1,6 @@
 # dis_aks_resources_multitenancy
 
-Deploys multitenancy platform services onto an AKS cluster: cert-manager, Kyverno, External Secrets Operator, Gateway API CRDs, Linkerd, OpenTelemetry, DIS identity operator, and optionally OpenCost, the DIS PostgreSQL operator, and the DIS Vault operator.
+Deploys multitenancy platform services onto an AKS cluster: cert-manager, Kyverno, External Secrets Operator, Gateway API CRDs, Linkerd, OpenTelemetry, DIS identity operator, and optionally OpenCost, the DIS PostgreSQL operator, the DIS Vault operator, and the DIS Blob operator.
 
 ## Usage
 
@@ -66,6 +66,18 @@ Upgrading from a306ff8 or earlier recreates each existing entry's token objects 
 Add the repository to the App installation together with its entry, and remove it when the entry goes. Removing an entry deletes its token objects, including the destination Secret, and its Key Vault secrets. It leaves the `platform-system/flux-dispatch-<name>-vars` ExternalSecret, which is annotated `kustomize.toolkit.fluxcd.io/prune: disabled`; delete it by hand. Removing the last entry also leaves the `platform-system/flux-dispatch-github-app` ExternalSecret and its Secret, which holds the private key.
 
 Each entry needs its own Secret, so two entries cannot share a `token_namespace` and `token_secret_name`. Do not change an entry's `github_repository_name` and `token_namespace` at the same time: the token is renewed for the new repository only at the next refresh, up to 30 minutes later, and until then the new namespace gets a token for the old repository. Add an entry with a new name instead, then remove the old one.
+
+## DIS Blob operator
+
+Set `enable_dis_blob_operator = true` to deploy dis-blob-operator ([RFC 0024](https://github.com/Altinn/altinn-platform/pull/4574)). It defaults to `false`. The operator creates storage accounts in `dis_resource_group_name` through Azure Service Operator (ASO), so it has no Azure identity of its own.
+
+Before you enable it:
+
+- Apply the ASO changes for `storage.azure.com` in the `dis_azure_service_operator_*` module of the cluster: the CRD pattern and the permissions. If the cluster sets `dis_blob_vpn_exit_node_subnet_id`, also add that subnet to `aso_service_endpoint_subnet_ids` of that module.
+- Release the `dis-blob` package to the `flux_release_tag` ring.
+- Enable the `Microsoft.Storage` service endpoint on the subnets in `dis_blob_aks_subnet_ids` and `dis_blob_vpn_exit_node_subnet_id`. Use the region of these subnets for `dis_blob_location`: the endpoint is for storage accounts in the same region.
+
+`dis_blob_default_redundancy` and `dis_blob_max_accounts_per_namespace` are optional. When they are empty, the operator uses its built-in defaults.
 ## Requirements
 
 | Name | Version |
@@ -85,6 +97,7 @@ Each entry needs its own Secret, so two entries cannot share a `token_namespace`
 | Name | Type |
 | ---- | ---- |
 | [azapi_resource.cert_manager](https://registry.terraform.io/providers/Azure/azapi/latest/docs/resources/resource) | resource |
+| [azapi_resource.dis_blob_operator](https://registry.terraform.io/providers/Azure/azapi/latest/docs/resources/resource) | resource |
 | [azapi_resource.dis_cache_operator](https://registry.terraform.io/providers/Azure/azapi/latest/docs/resources/resource) | resource |
 | [azapi_resource.dis_identity_operator](https://registry.terraform.io/providers/Azure/azapi/latest/docs/resources/resource) | resource |
 | [azapi_resource.dis_pgsql_operator](https://registry.terraform.io/providers/Azure/azapi/latest/docs/resources/resource) | resource |
@@ -130,6 +143,12 @@ Each entry needs its own Secret, so two entries cannot share a `token_namespace`
 | <a name="input_central_accesstoken_kv_uri"></a> [central\_accesstoken\_kv\_uri](#input\_central\_accesstoken\_kv\_uri) | Vault URI of the Key Vault holding the central access token, e.g. https://<name>.vault.azure.net/. Written to the dis-system Key Vault as external-secrets-operator-central-accesstoken-kv-url. Required when enable\_central\_accesstoken is true. | `string` | `""` | no |
 | <a name="input_cluster_id"></a> [cluster\_id](#input\_cluster\_id) | Deterministic, human-readable identifier of the cluster. dis-pgsql appends it to new Azure PostgreSQL Flexible Server names ("<db>-<cluster\_id>") to keep them globally unique across clusters, so it must be unique and stable per cluster. | `string` | `""` | no |
 | <a name="input_default_gateway_hostname"></a> [default\_gateway\_hostname](#input\_default\_gateway\_hostname) | The default gateway hostname of the AKS cluster. This will be the Hostname in the default gateway https://gateway-api.sigs.k8s.io/reference/spec/#hostname. Leave empty only with enable\_default\_gateway\_hostname = false. | `string` | n/a | yes |
+| <a name="input_dis_blob_aks_subnet_ids"></a> [dis\_blob\_aks\_subnet\_ids](#input\_dis\_blob\_aks\_subnet\_ids) | AKS subnet IDs that the storage account firewall of DIS Blob allows, as one comma-separated string. | `string` | `""` | no |
+| <a name="input_dis_blob_default_redundancy"></a> [dis\_blob\_default\_redundancy](#input\_dis\_blob\_default\_redundancy) | Optional default redundancy of the DIS Blob storage accounts: LRS, ZRS, GRS or GZRS. Empty means that the operator uses its built-in default. Use a literal value, because it decides at plan time if the value is passed to Flux and written to the dis-system Key Vault. | `string` | `""` | no |
+| <a name="input_dis_blob_environment"></a> [dis\_blob\_environment](#input\_dis\_blob\_environment) | Environment name passed to DIS Blob. It is part of the generated storage account names. | `string` | `""` | no |
+| <a name="input_dis_blob_location"></a> [dis\_blob\_location](#input\_dis\_blob\_location) | Azure location for the storage accounts of DIS Blob. | `string` | `""` | no |
+| <a name="input_dis_blob_max_accounts_per_namespace"></a> [dis\_blob\_max\_accounts\_per\_namespace](#input\_dis\_blob\_max\_accounts\_per\_namespace) | Optional maximum number of DIS Blob StorageAccount objects in one product namespace. Empty means that the operator uses its built-in default. Use a literal value, because it decides at plan time if the value is passed to Flux and written to the dis-system Key Vault. | `string` | `""` | no |
+| <a name="input_dis_blob_vpn_exit_node_subnet_id"></a> [dis\_blob\_vpn\_exit\_node\_subnet\_id](#input\_dis\_blob\_vpn\_exit\_node\_subnet\_id) | Optional VPN exit node subnet ID that the storage account firewall of DIS Blob allows. Requires enable\_dis\_blob\_vpn\_exit\_node\_subnet = true. | `string` | `""` | no |
 | <a name="input_dis_db_vnet_name"></a> [dis\_db\_vnet\_name](#input\_dis\_db\_vnet\_name) | Name of the VNet hosting DIS database resources. | `string` | `""` | no |
 | <a name="input_dis_pgsql_uami_client_id"></a> [dis\_pgsql\_uami\_client\_id](#input\_dis\_pgsql\_uami\_client\_id) | Client id for the dis-pgsql workload identity. | `string` | `""` | no |
 | <a name="input_dis_resource_group_name"></a> [dis\_resource\_group\_name](#input\_dis\_resource\_group\_name) | Name of the resource group where DIS operators create their resources. | `string` | `""` | no |
@@ -142,6 +161,8 @@ Each entry needs its own Secret, so two entries cannot share a `token_namespace`
 | <a name="input_dis_vault_vpn_exit_node_subnet_id"></a> [dis\_vault\_vpn\_exit\_node\_subnet\_id](#input\_dis\_vault\_vpn\_exit\_node\_subnet\_id) | Optional VPN exit node subnet ID passed to DIS Vault. Requires enable\_dis\_vault\_vpn\_exit\_node\_subnet = true. | `string` | `""` | no |
 | <a name="input_enable_central_accesstoken"></a> [enable\_central\_accesstoken](#input\_enable\_central\_accesstoken) | Deploy the multitenancy/secrets and multitenancy/central-accesstoken layers of external-secrets-operator: the ApplicationIdentity central-accesstoken-eso in platform-system and the ClusterSecretStore central-accesstoken-store, usable only from namespaces labeled accesstoken.dis.altinn.cloud/enabled=true. The store stays NotReady until the managed identity dis-identity-operator creates for central-accesstoken-eso is granted Key Vault Secrets User on the token secret in central\_accesstoken\_kv\_uri. The vault is shared, so grant it on that secret only. | `bool` | `false` | no |
 | <a name="input_enable_default_gateway_hostname"></a> [enable\_default\_gateway\_hostname](#input\_enable\_default\_gateway\_hostname) | Set to false when default\_gateway\_hostname is empty. A plan-time flag, so the hostname may be unknown until apply; it decides whether the traefik-default-gateway-hostname secret is written to the dis-system Key Vault. | `bool` | `true` | no |
+| <a name="input_enable_dis_blob_operator"></a> [enable\_dis\_blob\_operator](#input\_enable\_dis\_blob\_operator) | Enable the dis-blob operator in the cluster. | `bool` | `false` | no |
+| <a name="input_enable_dis_blob_vpn_exit_node_subnet"></a> [enable\_dis\_blob\_vpn\_exit\_node\_subnet](#input\_enable\_dis\_blob\_vpn\_exit\_node\_subnet) | Set to true when dis\_blob\_vpn\_exit\_node\_subnet\_id is provided. A plan-time flag, so the same apply can create the subnet. It decides if DISBLOB\_VPN\_EXIT\_NODE\_SUBNET\_ID is passed to Flux and written to the dis-system Key Vault. | `bool` | `false` | no |
 | <a name="input_enable_dis_cache_operator"></a> [enable\_dis\_cache\_operator](#input\_enable\_dis\_cache\_operator) | Enable the dis-cache operator in the cluster. Needs enable\_valkey\_operator, because every cache runs on the Valkey operator. | `bool` | `false` | no |
 | <a name="input_enable_dis_pgsql_operator"></a> [enable\_dis\_pgsql\_operator](#input\_enable\_dis\_pgsql\_operator) | Enable the dis-pgsql operator in the cluster. | `bool` | `false` | no |
 | <a name="input_enable_dis_vault_operator"></a> [enable\_dis\_vault\_operator](#input\_enable\_dis\_vault\_operator) | Enable the dis-vault operator in the cluster. | `bool` | `false` | no |
