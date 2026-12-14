@@ -1,6 +1,6 @@
-# dis-way/terraform-azurerm-dis-modules#113 reports that Azure changes an empty substitute
-# value to null, and that Flux rejects null. So the module omits the three optional keys
-# when they are empty. Flux substitutes an unset variable with "".
+# flux-substitute-secrets.tf writes these values to the dis-system Key Vault. The package
+# reads them back into the Secrets dis-blob-vars and dis-blob-optional-vars. Key Vault does
+# not accept an empty value, so the three optional keys are omitted when they are empty.
 locals {
   dis_blob_substitute = merge(
     {
@@ -22,20 +22,39 @@ locals {
 # It has no admission webhook and no cert-manager objects, so it does not wait for
 # cert-manager. The dis_azure_service_operator modules install ASO, which it also needs.
 resource "azapi_resource" "dis_blob_operator" {
-  depends_on = [azapi_resource.dis_identity_operator]
-  count      = var.enable_dis_blob_operator ? 1 : 0
-  type       = "Microsoft.KubernetesConfiguration/fluxConfigurations@2024-11-01"
-  name       = "dis-blob"
-  parent_id  = var.azurerm_kubernetes_cluster_id
+  depends_on = [
+    azapi_resource.dis_identity_operator,
+    # dis-system-store in platform-system. dependsOn cannot cross configurations.
+    azapi_resource.external_secrets_operator,
+    # Read by multitenancy/secrets.
+    azurerm_key_vault_secret.flux_substitute,
+  ]
+  count     = var.enable_dis_blob_operator ? 1 : 0
+  type      = "Microsoft.KubernetesConfiguration/fluxConfigurations@2024-11-01"
+  name      = "dis-blob"
+  parent_id = var.azurerm_kubernetes_cluster_id
   body = {
     properties = {
+      # AKS names each Kustomization <configuration>-<key>, at most 62 characters:
+      # dis-blob-secrets and dis-blob-dis-blob.
       kustomizations = {
+        # ExternalSecrets for dis-blob-vars and dis-blob-optional-vars in platform-system,
+        # from dis-system-store.
+        secrets = {
+          force                  = false
+          path                   = "./multitenancy/secrets/"
+          prune                  = false
+          retryIntervalInSeconds = 300
+          syncIntervalInSeconds  = 3600
+          timeoutInSeconds       = 300
+          wait                   = true
+        }
+        # The Flux Kustomization dis-blob-operator reads both Secrets with substituteFrom,
+        # so this kustomization has no postBuild.
         dis-blob = {
-          force = false
-          path  = "./multitenancy/"
-          postBuild = {
-            substitute = local.dis_blob_substitute
-          }
+          dependsOn              = ["secrets"]
+          force                  = false
+          path                   = "./multitenancy/"
           prune                  = false
           retryIntervalInSeconds = 300
           syncIntervalInSeconds  = 3600
