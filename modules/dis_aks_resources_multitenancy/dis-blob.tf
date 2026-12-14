@@ -1,7 +1,8 @@
-# The settings of the operator. The package reads them from the dis-system Key Vault into
-# the Secrets dis-blob-vars and dis-blob-optional-vars. azurerm does not accept "" as a
-# secret value, so an optional key is omitted when it is not set. The VPN subnet key
-# follows its flag. The other two follow their values, which must be literal.
+# The settings of the operator. flux-substitute-secrets.tf writes them to the dis-system
+# Key Vault. The package reads them into the Secrets dis-blob-vars and
+# dis-blob-optional-vars. azurerm does not accept "" as a secret value, so an optional key
+# is omitted when it is not set. The VPN subnet key follows its flag. The other two follow
+# their values, which must be literal.
 locals {
   dis_blob_vars = merge(
     {
@@ -17,22 +18,6 @@ locals {
     var.dis_blob_default_redundancy != "" ? { DISBLOB_DEFAULT_REDUNDANCY = var.dis_blob_default_redundancy } : {},
     var.dis_blob_max_accounts_per_namespace != "" ? { DISBLOB_MAX_ACCOUNTS_PER_NAMESPACE = var.dis_blob_max_accounts_per_namespace } : {},
   )
-
-  # Key Vault secret: dis-blob-<variable in kebab-case>, for example
-  # dis-blob-disblob-location.
-  dis_blob_secrets = {
-    for variable, value in local.dis_blob_vars :
-    "dis-blob-${lower(replace(variable, "_", "-"))}" => value
-  }
-}
-
-# Its own resource, not part of flux-substitute-secrets.tf, so dis_blob_operator depends
-# on these secrets only.
-resource "azurerm_key_vault_secret" "dis_blob" {
-  for_each     = var.enable_dis_blob_operator ? toset(keys(local.dis_blob_secrets)) : toset([])
-  name         = each.value
-  value        = local.dis_blob_secrets[each.value]
-  key_vault_id = var.dis_system_kv_id
 }
 
 # The operator watches ApplicationIdentity, so it needs the CRD of dis-identity at start-up.
@@ -44,7 +29,7 @@ resource "azapi_resource" "dis_blob_operator" {
     # dis-system-store in platform-system. dependsOn cannot cross configurations.
     azapi_resource.external_secrets_operator,
     # Read by multitenancy/secrets.
-    azurerm_key_vault_secret.dis_blob,
+    azurerm_key_vault_secret.flux_substitute,
   ]
   count     = var.enable_dis_blob_operator ? 1 : 0
   type      = "Microsoft.KubernetesConfiguration/fluxConfigurations@2024-11-01"
