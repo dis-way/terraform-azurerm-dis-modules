@@ -79,9 +79,13 @@ Before you enable it:
 
 `dis_blob_default_redundancy` and `dis_blob_max_accounts_per_namespace` are optional. When they are empty, the operator uses its built-in defaults.
 
-The module writes the operator settings to the dis-system Key Vault as secrets named `dis-blob-<variable in kebab-case>`. It writes an optional setting only when it is set. The flux configuration `dis-blob` has two kustomizations:
+The module writes the operator settings to the dis-system Key Vault as secrets named `dis-blob-<variable in kebab-case>`, for example `dis-blob-disblob-location`. It writes an optional setting only when it is set. The flux configuration `dis-blob` has two kustomizations:
 
 1. `secrets` applies `./multitenancy/secrets/`. Its ExternalSecrets write the Secrets `dis-blob-vars` and `dis-blob-optional-vars` in `platform-system` from `dis-system-store`.
 2. `dis-blob` applies `./multitenancy/` after `secrets`. The operator's Flux Kustomization reads both Secrets with `postBuild.substituteFrom`.
 
-Terraform creates the configuration after the Key Vault secrets and after the `external-secrets-operator` configuration, which gives `dis-system-store`.
+Terraform creates the configuration after the Key Vault secrets and after the `external-secrets-operator` configuration, which creates `dis-system-store`.
+
+A changed setting reaches the operator after a maximum of approximately 65 minutes. The ExternalSecrets read the Key Vault every hour. Flux applies the new value in the next 5 minutes. The same delay applies when you remove an optional setting.
+
+When you set `enable_dis_blob_operator` to `false` again, Terraform deletes the flux configuration and the Key Vault secrets. The operator, both ExternalSecrets and both Secrets stay in the cluster, because the kustomizations do not prune. The ExternalSecret `dis-blob-vars` then reports a sync error. Delete these objects by hand.

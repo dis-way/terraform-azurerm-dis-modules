@@ -21,17 +21,12 @@
 # dis-system-store itself, and the variable its multitenancy/secrets layer reads is
 # written in external-secrets-operator.tf.
 # Nor are flux-dispatch-<name>: FLUX_DISPATCH_NAME is the configuration's own name.
+# Nor is dis-blob: it has no postBuild.substitute, and dis-blob.tf writes its secrets.
 #
 # The set of secrets depends only on the enable flags, never on substitute values, which
 # can be unknown at plan time. azurerm does not accept "" as a secret value, so the optional
 # inputs below are skipped when their flag is false; Flux substitutes an unset variable
 # with "" as well. Validations on the inputs keep each flag in line with its value.
-# One exception: dis-blob omits its two optional settings from its value map when they
-# are empty, so a caller must pass literal values for them. Its VPN subnet key follows a
-# flag. So dis-blob needs no entry in flux_substitute_skipped.
-#
-# dis-blob has no postBuild.substitute. Its package reads these secrets into the Secrets
-# dis-blob-vars and dis-blob-optional-vars, not into dis-blob-substitute.
 locals {
   flux_substitutes = merge(
     {
@@ -42,7 +37,6 @@ locals {
       "otel-operator"     = local.otel_operator_substitute
       "traefik"           = local.traefik_substitute
     },
-    var.enable_dis_blob_operator ? { "dis-blob" = local.dis_blob_substitute } : {},
     var.enable_dis_pgsql_operator ? { "dis-pgsql" = local.dis_pgsql_substitute } : {},
     var.enable_dis_vault_operator ? { "dis-vault" = local.dis_vault_substitute } : {},
     var.enable_flux_webhook_receiver ? { "flux-webhook-receiver" = local.flux_webhook_receiver_substitute } : {},
