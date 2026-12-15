@@ -5,7 +5,7 @@ variable "dis_system_kv_client_id" {
 
 variable "dis_system_kv_id" {
   type        = string
-  description = "Resource ID of the dis-system Key Vault (dis_system_kv_id output of the dis_system_kv module). Every postBuild.substitute variable of the flux configurations is written to it as a secret, see flux-substitute-secrets.tf."
+  description = "Resource ID of the dis-system Key Vault (dis_system_kv_id output of the dis_system_kv module). Every postBuild.substitute variable of the flux configurations and every dis-blob setting is written to it as a secret. See flux-substitute-secrets.tf."
 }
 
 variable "dis_system_kv_uri" {
