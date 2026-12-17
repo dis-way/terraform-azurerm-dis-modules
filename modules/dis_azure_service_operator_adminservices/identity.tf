@@ -75,6 +75,16 @@ resource "azurerm_role_definition" "user_assigned_identity_role_dis_rg" {
       "Microsoft.Storage/storageAccounts/blobServices/containers/read",
       "Microsoft.Storage/storageAccounts/blobServices/containers/write",
       "Microsoft.Storage/storageAccounts/blobServices/containers/delete",
+      # Backup instances of DIS DB servers. ASO gets no delete action and no
+      # backup, restore or stop action. Terraform owns the vault and the policy.
+      "Microsoft.DataProtection/backupVaults/read",
+      "Microsoft.DataProtection/backupVaults/operationStatus/read",
+      "Microsoft.DataProtection/backupVaults/backupPolicies/read",
+      "Microsoft.DataProtection/backupVaults/backupInstances/read",
+      "Microsoft.DataProtection/backupVaults/backupInstances/write",
+      "Microsoft.DataProtection/backupVaults/backupInstances/operationResults/read",
+      "Microsoft.DataProtection/locations/operationStatus/read",
+      "Microsoft.DataProtection/locations/operationResults/read",
       "Microsoft.Authorization/*/read",
     ]
     not_actions = []
