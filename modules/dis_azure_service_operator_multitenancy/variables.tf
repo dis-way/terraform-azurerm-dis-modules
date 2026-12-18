@@ -98,14 +98,13 @@ variable "aks_vnet_ipv6_cidr" {
 }
 
 variable "aso_delegatable_role_definition_ids" {
-  description = "Built-in Azure role definition GUIDs that the ASO identity can assign and remove through a constrained Role Based Access Control Administrator grant. The identity gets no general right to assign roles. dis-pgsql grants debug-level Reader on Flexible Servers. dis-messaging grants Data Sender and Data Receiver on queues. dis-blob grants Storage Blob Data Reader and Storage Blob Data Contributor on containers, and Storage Blob Delegator on storage accounts. Set to [] to disable the delegation."
+  description = "Built-in Azure role definition GUIDs that the ASO identity can assign and remove through a constrained Role Based Access Control Administrator grant. The identity gets no general right to assign roles. dis-pgsql grants debug-level Reader on Flexible Servers. dis-messaging grants Data Sender and Data Receiver on queues. dis-blob grants Storage Blob Data Reader on containers and Storage Blob Delegator on storage accounts. When the list is not empty, the identity can also assign the custom blob writer role of this module. dis-blob grants that role on containers. Set to [] to disable the delegation."
   type        = list(string)
   default = [
     "acdd72a7-3385-48ef-bd42-f606fba81ae7", # Reader
     "69a216fc-b8fb-44d8-bc22-1f3c2cd27a39", # Azure Service Bus Data Sender
     "4f6d3b9b-027b-4f4c-9142-0e5a2a2247e0", # Azure Service Bus Data Receiver
     "2a2b9908-6ea1-4ae2-8e65-a410df84e7d1", # Storage Blob Data Reader
-    "ba92f5b4-2d11-453d-a403-e96b0029c9fe", # Storage Blob Data Contributor
     "db58b8e5-c6ad-4a2a-8342-4190687cbf4a", # Storage Blob Delegator
   ]
 
@@ -135,5 +134,16 @@ variable "aso_service_endpoint_subnet_ids" {
   validation {
     condition     = length(distinct([for id in var.aso_service_endpoint_subnet_ids : lower(id)])) == length(var.aso_service_endpoint_subnet_ids)
     error_message = "aso_service_endpoint_subnet_ids must not contain the same subnet twice."
+  }
+}
+
+variable "dis_blob_writer_role_definition_id" {
+  description = "Optional GUID of the custom blob writer role, in lower case. Empty means that Terraform generates the GUID. Set it when the caller must know the GUID before the role exists, for example to give it to dis_aks_resources_multitenancy in the same apply. Do not change it after the first apply, because Terraform then replaces the role."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.dis_blob_writer_role_definition_id == "" || can(regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", var.dis_blob_writer_role_definition_id))
+    error_message = "dis_blob_writer_role_definition_id must be empty or a GUID in lower case."
   }
 }

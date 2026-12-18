@@ -34,6 +34,20 @@ variable "dis_blob_aks_subnet_ids" {
   }
 }
 
+variable "dis_blob_writer_role_definition_id" {
+  type        = string
+  description = "GUID of the custom blob writer role, in lower case. The dis_azure_service_operator modules create the role and give its GUID in the output dis_blob_writer_role_definition_id. The operator grants this role for role: writer on a container."
+  default     = ""
+  validation {
+    condition     = var.enable_dis_blob_operator == false || (var.enable_dis_blob_operator == true && length(var.dis_blob_writer_role_definition_id) > 0)
+    error_message = "You must provide a value for dis_blob_writer_role_definition_id when enable_dis_blob_operator is true."
+  }
+  validation {
+    condition     = var.dis_blob_writer_role_definition_id == "" || can(regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", var.dis_blob_writer_role_definition_id))
+    error_message = "dis_blob_writer_role_definition_id must be empty or a GUID in lower case. Give the GUID, not the resource ID of the role."
+  }
+}
+
 variable "enable_dis_blob_vpn_exit_node_subnet" {
   type        = bool
   default     = false

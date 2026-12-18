@@ -74,6 +74,7 @@ Set `enable_dis_blob_operator = true` to deploy dis-blob-operator ([RFC 0024](ht
 Before you enable it:
 
 - Apply the ASO changes for `storage.azure.com` in the `dis_azure_service_operator_*` module of the cluster: the CRD pattern and the permissions. If the cluster sets `dis_blob_vpn_exit_node_subnet_id`, also add that subnet to `aso_service_endpoint_subnet_ids` of that module.
+- Give the GUID of the custom blob writer role of that module to `dis_blob_writer_role_definition_id`. If the ASO module depends on this module, its output causes a dependency cycle. Then give one fixed GUID to `dis_blob_writer_role_definition_id` of both modules.
 - Release the `dis-blob` package to the `flux_release_tag` ring. The release must have the `multitenancy/secrets` layer.
 - Enable the `Microsoft.Storage` service endpoint on the subnets in `dis_blob_aks_subnet_ids` and `dis_blob_vpn_exit_node_subnet_id`. Use the region of these subnets for `dis_blob_location`: the endpoint is for storage accounts in the same region.
 

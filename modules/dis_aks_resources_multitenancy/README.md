@@ -74,6 +74,7 @@ Set `enable_dis_blob_operator = true` to deploy dis-blob-operator ([RFC 0024](ht
 Before you enable it:
 
 - Apply the ASO changes for `storage.azure.com` in the `dis_azure_service_operator_*` module of the cluster: the CRD pattern and the permissions. If the cluster sets `dis_blob_vpn_exit_node_subnet_id`, also add that subnet to `aso_service_endpoint_subnet_ids` of that module.
+- Give the GUID of the custom blob writer role of that module to `dis_blob_writer_role_definition_id`. If the ASO module depends on this module, its output causes a dependency cycle. Then give one fixed GUID to `dis_blob_writer_role_definition_id` of both modules.
 - Release the `dis-blob` package to the `flux_release_tag` ring. The release must have the `multitenancy/secrets` layer.
 - Enable the `Microsoft.Storage` service endpoint on the subnets in `dis_blob_aks_subnet_ids` and `dis_blob_vpn_exit_node_subnet_id`. Use the region of these subnets for `dis_blob_location`: the endpoint is for storage accounts in the same region.
 
@@ -160,6 +161,7 @@ When you set `enable_dis_blob_operator` to `false` again, Terraform deletes the 
 | <a name="input_dis_blob_location"></a> [dis\_blob\_location](#input\_dis\_blob\_location) | Azure location for the storage accounts of DIS Blob. | `string` | `""` | no |
 | <a name="input_dis_blob_max_accounts_per_namespace"></a> [dis\_blob\_max\_accounts\_per\_namespace](#input\_dis\_blob\_max\_accounts\_per\_namespace) | Optional maximum number of DIS Blob StorageAccount objects in one product namespace. Empty means that the operator uses its built-in default. Use a literal value, because it decides at plan time if the value is written to the dis-system Key Vault. | `string` | `""` | no |
 | <a name="input_dis_blob_vpn_exit_node_subnet_id"></a> [dis\_blob\_vpn\_exit\_node\_subnet\_id](#input\_dis\_blob\_vpn\_exit\_node\_subnet\_id) | Optional VPN exit node subnet ID that the storage account firewall of DIS Blob allows. Requires enable\_dis\_blob\_vpn\_exit\_node\_subnet = true. | `string` | `""` | no |
+| <a name="input_dis_blob_writer_role_definition_id"></a> [dis\_blob\_writer\_role\_definition\_id](#input\_dis\_blob\_writer\_role\_definition\_id) | GUID of the custom blob writer role, in lower case. The dis\_azure\_service\_operator modules create the role and give its GUID in the output dis\_blob\_writer\_role\_definition\_id. The operator grants this role for role: writer on a container. | `string` | `""` | no |
 | <a name="input_dis_db_vnet_name"></a> [dis\_db\_vnet\_name](#input\_dis\_db\_vnet\_name) | Name of the VNet hosting DIS database resources. | `string` | `""` | no |
 | <a name="input_dis_pgsql_uami_client_id"></a> [dis\_pgsql\_uami\_client\_id](#input\_dis\_pgsql\_uami\_client\_id) | Client id for the dis-pgsql workload identity. | `string` | `""` | no |
 | <a name="input_dis_resource_group_name"></a> [dis\_resource\_group\_name](#input\_dis\_resource\_group\_name) | Name of the resource group where DIS operators create their resources. | `string` | `""` | no |

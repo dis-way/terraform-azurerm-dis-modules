@@ -6,13 +6,14 @@
 locals {
   dis_blob_vars = merge(
     {
-      DISBLOB_AZURE_SUBSCRIPTION_ID = var.subscription_id
-      DISBLOB_AZURE_TENANT_ID       = var.tenant_id
-      DISBLOB_RESOURCE_GROUP        = var.dis_resource_group_name
-      DISBLOB_LOCATION              = var.dis_blob_location
-      DISBLOB_ENV                   = var.dis_blob_environment
-      DISBLOB_AKS_SUBNET_IDS        = var.dis_blob_aks_subnet_ids
-      DISBLOB_BASE_TAGS             = jsonencode(var.base_tags)
+      DISBLOB_AZURE_SUBSCRIPTION_ID     = var.subscription_id
+      DISBLOB_AZURE_TENANT_ID           = var.tenant_id
+      DISBLOB_RESOURCE_GROUP            = var.dis_resource_group_name
+      DISBLOB_LOCATION                  = var.dis_blob_location
+      DISBLOB_ENV                       = var.dis_blob_environment
+      DISBLOB_AKS_SUBNET_IDS            = var.dis_blob_aks_subnet_ids
+      DISBLOB_WRITER_ROLE_DEFINITION_ID = var.dis_blob_writer_role_definition_id
+      DISBLOB_BASE_TAGS                 = jsonencode(var.base_tags)
     },
     var.enable_dis_blob_vpn_exit_node_subnet ? { DISBLOB_VPN_EXIT_NODE_SUBNET_ID = var.dis_blob_vpn_exit_node_subnet_id } : {},
     var.dis_blob_default_redundancy != "" ? { DISBLOB_DEFAULT_REDUNDANCY = var.dis_blob_default_redundancy } : {},
