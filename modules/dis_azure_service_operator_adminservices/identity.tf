@@ -109,8 +109,42 @@ resource "azurerm_role_assignment" "aso_key_vault_data_access_admin_role_assignm
   principal_id         = azurerm_user_assigned_identity.aso_identity.principal_id
 }
 
+# dis-blob grants this role for role: writer on a container. It is Storage Blob Data
+# Contributor without containers/delete, so an app cannot delete its container.
+resource "azurerm_role_definition" "dis_blob_writer" {
+  name               = "dis-aso-blob-writer-${var.prefix}-${var.environment}"
+  role_definition_id = var.dis_blob_writer_role_definition_id != "" ? var.dis_blob_writer_role_definition_id : null
+  scope              = var.dis_resource_group_id
+  description        = "Role that dis-blob grants for role: writer on a container. It permits the read, the write and the delete of blobs. It does not permit the delete of the container."
+
+  permissions {
+    actions = [
+      "Microsoft.Storage/storageAccounts/blobServices/containers/read",
+      "Microsoft.Storage/storageAccounts/blobServices/containers/write",
+      "Microsoft.Storage/storageAccounts/blobServices/generateUserDelegationKey/action",
+    ]
+    not_actions = []
+    data_actions = [
+      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/delete",
+      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
+      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
+      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/move/action",
+      "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/add/action",
+    ]
+    not_data_actions = []
+  }
+
+  assignable_scopes = [
+    var.dis_resource_group_id
+  ]
+}
+
 locals {
-  aso_delegatable_role_ids_csv = join(", ", [for id in var.aso_delegatable_role_definition_ids : trimspace(id)])
+  # The count of the delegation below reads only the input, so [] still disables it.
+  aso_delegatable_role_ids_csv = join(", ", concat(
+    [for id in var.aso_delegatable_role_definition_ids : trimspace(id)],
+    [azurerm_role_definition.dis_blob_writer.role_definition_id],
+  ))
 }
 
 # ABAC-constrained delegation: ASO may assign/remove only the allowlisted roles.
